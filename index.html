@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>幻兽近战冒险 · 重制版</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- 主菜单 -->
+<div class="screen" id="startScreen">
+  <h1>幻兽近战冒险</h1>
+  <p style="color:#ffd93d;font-size:18px;margin-bottom:16px;letter-spacing:2px">— 重制版 —</p>
+  <div style="background:rgba(255,255,255,0.05);border-radius:12px;padding:20px 40px;margin-bottom:24px;border:1px solid rgba(255,255,255,0.1)">
+    <p>🎮 <span class="key">WASD</span> 移动 &nbsp;|&nbsp; <span class="key">J</span> 普攻 &nbsp;|&nbsp; <span class="key">K</span> 斩击波 &nbsp;|&nbsp; <span class="key">U</span> 旋风剑</p>
+    <p>⚡ <span class="key">I</span> 护盾 &nbsp;|&nbsp; <span class="key">L</span> 嗜血 &nbsp;|&nbsp; <span class="key">O</span> 回血 &nbsp;|&nbsp; <span class="key">空格</span> 闪避</p>
+    <p>💡 <span class="key">1/2/3</span> 道具 &nbsp;|&nbsp; <span class="key">B</span> 背包 &nbsp;|&nbsp; <span class="key">J</span> 开宝箱/传送门</p>
+  </div>
+  <button class="btn btn-primary" id="startBtn">⚔ 选择关卡</button>
+</div>
+
+<!-- 关卡选择 -->
+<div class="screen" id="selectScreen">
+  <h2>选择关卡</h2>
+  <p style="color:#888;margin-bottom:20px">击败当前关卡解锁下一关，可重复挑战获取更好装备</p>
+  <div id="levelGrid"></div>
+  <button class="btn btn-primary" id="confirmLevelBtn">⚔ 开始挑战</button>
+  <button class="btn btn-secondary" id="levelBackBtn">返回主菜单</button>
+</div>
+
+<!-- 结束界面 -->
+<div class="screen" id="endScreen" style="display:none">
+  <h2 id="endTitle"></h2>
+  <p id="endDesc" style="font-size:18px;color:#ccc;margin-bottom:8px"></p>
+  <p id="endStats" style="font-size:14px;color:#888;margin-bottom:24px"></p>
+  <button class="btn btn-primary" id="restartBtn">🔄 再战一局</button>
+  <button class="btn btn-secondary" id="quitBtn">返回主菜单</button>
+</div>
+
+<!-- 背包界面 -->
+<div id="backpackScreen">
+  <h2>⚔ 背包 & 装备</h2>
+  <div id="backpackTabs">
+    <button class="tab-btn active" data-tab="items">道具</button>
+    <button class="tab-btn" data-tab="equips">装备</button>
+  </div>
+  <div id="backpackGrid"></div>
+  <p id="itemTooltip" style="color:#aaa;font-size:13px;margin-top:16px;min-height:20px"></p>
+  <button class="btn btn-secondary" id="closeBackpack" style="margin-top:16px;pointer-events:auto">关闭</button>
+</div>
+
+<!-- 游戏中HUD -->
+<!-- Boss血条 -->
+<div id="bossHUD" style="display:none">
+  <div class="boss-name" id="bossName">炎魔领主</div>
+  <div class="boss-hp-bg"><div class="boss-hp-fill" id="bossHpFill" style="width:100%"></div></div>
+  <div class="boss-phase" id="bossPhase">第一形态</div>
+  <div id="bossRage">⚠ 红温状态 ⚠</div>
+</div>
+
+<!-- 玩家血条 -->
+<div id="playerHUD" style="display:none">
+  <div class="hud-name" id="playerName">🐉 幻兽·烈焰</div>
+  <div class="hp-bar-bg"><div class="hp-bar-fill" id="playerHpFill" style="width:100%"></div></div>
+  <div class="hp-text" id="playerHpText">100 / 100</div>
+  <div class="mp-bar-bg"><div class="mp-bar-fill" id="playerMpFill" style="width:100%"></div></div>
+</div>
+
+<!-- 技能栏 -->
+<div id="skillBar" style="display:none">
+  <div class="skill-slot ready" id="slotJ"><div class="skill-icon">⚔️</div><div class="skill-key">J 普攻</div></div>
+  <div class="skill-slot ready" id="slotK"><div class="skill-icon">🗡️</div><div class="skill-key">K 剑气</div></div>
+  <div class="skill-slot ready" id="slotU"><div class="skill-icon">🌀</div><div class="skill-key">U 旋风</div></div>
+  <div class="skill-slot ready" id="slotI"><div class="skill-icon">🛡️</div><div class="skill-key">I 护盾</div></div>
+  <div class="skill-slot ready" id="slotL"><div class="skill-icon">💀</div><div class="skill-key">L 嗜血</div></div>
+  <div class="skill-slot ready" id="slotO"><div class="skill-icon">💚</div><div class="skill-key">O 回血</div></div>
+  <div class="skill-slot ready" id="slotSpace"><div class="skill-icon">💨</div><div class="skill-key">空格 闪避</div></div>
+</div>
+
+<!-- 道具栏 -->
+<div id="itemBar" style="display:none">
+  <div class="item-slot" data-type="heal" title="回血药 [1]"><div class="item-icon">🧪</div><span class="item-count" id="heal-count">0</span></div>
+  <div class="item-slot" data-type="attack" title="攻击符 [2]"><div class="item-icon">🔥</div><span class="item-count" id="atk-count">0</span></div>
+  <div class="item-slot" data-type="defense" title="护盾符 [3]"><div class="item-icon">🛡</div><span class="item-count" id="def-count">0</span></div>
+</div>
+
+<!-- 装备栏 -->
+<div id="equipBar" style="display:none">
+  <div class="equip-slot" id="eqWeapon" data-slot="weapon"><div class="equip-icon">🗡</div><div class="equip-label">武器</div></div>
+  <div class="equip-slot" id="eqArmor" data-slot="armor"><div class="equip-icon">🧥</div><div class="equip-label">防具</div></div>
+  <div class="equip-slot" id="eqAmulet" data-slot="amulet"><div class="equip-icon">📿</div><div class="equip-label">饰品</div></div>
+</div>
+
+<!-- Buff栏 -->
+<div id="buffBar"></div>
+
+<!-- 战斗日志 -->
+<div id="combatLog"></div>
+
+<!-- 掉落通知 -->
+<div id="dropNotify"></div>
+
+<!-- 传送门确认弹窗 -->
+<div id="portalConfirm" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:linear-gradient(135deg,#1a1a2e 0%,#16213e 100%);border:2px solid #ffd700;border-radius:16px;padding:30px 40px;z-index:1000;text-align:center;box-shadow:0 0 40px rgba(255,215,0,0.3)">
+  <h2 style="color:#ffd700;margin:0 0 15px;font-size:22px">✨ 进入下一关？</h2>
+  <p id="portalLevelInfo" style="color:#aaa;margin:0 0 20px;font-size:16px">即将进入第 X 关</p>
+  <div style="display:flex;gap:15px;justify-content:center">
+    <button id="confirmPortalBtn" style="background:linear-gradient(135deg,#ffd700 0%,#ff8c00 100%);color:#1a1a2e;border:none;padding:12px 30px;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;transition:transform 0.2s">确认进入</button>
+    <button id="cancelPortalBtn" style="background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.3);padding:12px 30px;border-radius:8px;font-size:16px;cursor:pointer;transition:transform 0.2s">取消</button>
+  </div>
+</div>
+
+<!-- 脚本 -->
+<script src="js/config.js"></script>
+<script src="js/particle.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/mobs.js"></script>
+<script src="js/skills.js"></script>
+<script src="js/treasure.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+
+<script>
+// =============================================
+// 工具函数
+// =============================================
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+
+// =============================================
+// Canvas 初始化
+// =============================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  if (typeof Game !== 'undefined' && Game) {
+    Game.arenaW = canvas.width;
+    Game.arenaH = canvas.height;
+    Game.floor = canvas.height - CONFIG.FLOOR_OFFSET;
+  }
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// =============================================
+// 输入事件
+// =============================================
+document.addEventListener('keydown', function(e) {
+  if (Game.state !== 'playing') return;
+  
+  const k = e.key.toLowerCase();
+  
+  if (k === 'w' || k === 'a' || k === 's' || k === 'd') {
+    Game.keys[k] = true;
+  }
+  
+  if (k === ' ') {
+    e.preventDefault();
+    performDodge(Game.player, Game);
+    Sound.playSound('dodge');
+  }
+  
+  if (k === 'j') {
+    // 优先检查宝箱
+    if (Treasure.chest && Treasure.checkPlayerNear(Game.player)) {
+      Treasure.openChest();
+    } 
+    // 检查传送门
+    else if (Game.portal) {
+      Game.tryEnterPortal();
+    } 
+    // 否则普攻
+    else {
+      performNormalAttack(Game.player, Game.boss, Game);
+      Sound.playSound('swing');
+    }
+  }
+  
+  if (k === 'k') {
+    performSkill1(Game.player, Game.boss, Game);
+    Sound.playSound('slash');
+  }
+  if (k === 'u') {
+    performSkill2(Game.player, Game.boss, Game);
+    Sound.playSound('whirlwind');
+  }
+  if (k === 'i') {
+    performSkill3(Game.player, Game);
+    Sound.playSound('shield');
+  }
+  if (k === 'l') {
+    performSkill4(Game.player, Game.boss, Game);
+    Sound.playSound('lifesteal');
+  }
+  if (k === 'o') {
+    performSkill5(Game.player, Game);
+    Sound.playSound('heal');
+  }
+  if (k === '1') Game.useItem('heal');
+  if (k === '2') Game.useItem('attack');
+  if (k === '3') Game.useItem('defense');
+  
+  if (k === 'b' || k === 'B') {
+    const bp = document.getElementById('backpackScreen');
+    if (bp.style.display !== 'none') {
+      Game.closeBackpack();
+    } else {
+      Game.openBackpack();
+    }
+  }
+});
+
+document.addEventListener('keyup', function(e) {
+  const k = e.key.toLowerCase();
+  if (k === 'w' || k === 'a' || k === 's' || k === 'd') {
+    if (Game.keys) Game.keys[k] = false;
+  }
+});
+
+// =============================================
+// 开始/关卡选择
+// =============================================
+document.getElementById('startBtn').addEventListener('click', function() {
+  if (typeof Game !== 'undefined' && Game) Game.showLevelSelect();
+});
+
+document.getElementById('confirmLevelBtn').addEventListener('click', function() {
+  if (typeof Game !== 'undefined' && Game) Game.startGame();
+});
+
+document.getElementById('levelBackBtn').addEventListener('click', function() {
+  if (typeof Game !== 'undefined' && Game) Game.showStartScreen();
+});
+
+document.getElementById('restartBtn').addEventListener('click', function() {
+  if (typeof Game !== 'undefined' && Game) Game.restartGame();
+});
+
+document.getElementById('quitBtn').addEventListener('click', function() {
+  if (typeof Game !== 'undefined' && Game) Game.quitToMenu();
+});
+
+// =============================================
+// 道具点击
+// =============================================
+document.querySelectorAll('.item-slot').forEach(slot => {
+  slot.addEventListener('click', () => {
+    const type = slot.dataset.type;
+    if (type && Game) Game.useItem(type);
+  });
+});
+
+// =============================================
+// 初始化游戏
+// =============================================
+if (typeof Game !== 'undefined' && Game) Game.init();
+
+// =============================================
+// 传送门确认弹窗事件
+// =============================================
+document.getElementById('confirmPortalBtn').addEventListener('click', function() {
+  if (typeof Game !== 'undefined' && Game) Game.confirmEnterNextLevel();
+});
+
+document.getElementById('cancelPortalBtn').addEventListener('click', function() {
+  if (typeof Game !== 'undefined' && Game) Game.hidePortalConfirm();
+});
+
+// 启动渲染循环
+requestAnimationFrame(function(ts) {
+  function loop(ts) {
+    if (typeof Game !== 'undefined' && Game && Game.gameRunning) {
+      requestAnimationFrame(loop);
+      return;
+    }
+    ctx.fillStyle = '#0a0a1a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#fff';
+    ctx.font = '24px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('按 开始挑战 进入游戏', canvas.width / 2, canvas.height / 2);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+});
+</script>
+
+</body>
+</html>
